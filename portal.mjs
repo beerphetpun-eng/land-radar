@@ -8,6 +8,7 @@ let current = null,
   nonce = "",
   reading = false,
   ready = false,
+  loaded = false,
   lastReload = 0,
   metadata;
 async function json(url) {
@@ -19,7 +20,7 @@ async function json(url) {
   return response.json();
 }
 function ping() {
-  if (current && !ready)
+  if (current && loaded && !ready)
     frame.contentWindow?.postMessage(
       { type: "land-radar:portal-check", nonce },
       current,
@@ -28,6 +29,7 @@ function ping() {
 function connect(url) {
   current = url;
   ready = false;
+  loaded = false;
   nonce = crypto.randomUUID();
   lastReload = Date.now();
   document.body.classList.remove("ready");
@@ -60,7 +62,11 @@ async function refresh(force = false) {
       throw Error("invalid destination");
     if (data.updatedAt < updatedAt) return;
     updatedAt = data.updatedAt;
-    if (url !== current || force || (!ready && Date.now() - lastReload > 30000))
+    if (
+      url !== current ||
+      force ||
+      (!ready && Date.now() - lastReload > 120000)
+    )
       connect(url);
     ping();
   } catch {
@@ -83,7 +89,10 @@ window.addEventListener("message", (event) => {
   ready = true;
   document.body.classList.add("ready");
 });
-frame.addEventListener("load", ping);
+frame.addEventListener("load", () => {
+  loaded = true;
+  ping();
+});
 document
   .getElementById("retry")
   .addEventListener("click", () => void refresh(true));
